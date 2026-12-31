@@ -81,8 +81,10 @@ const commande = f => {
   return Math.round(Math.max(0, Math.ceil(nb(f.def ?? f.prev) / c) - nb(f.reste)) * c);
 };
 // les emprunts réduisent d'abord le non commandé
-const manqueCmd = f => Math.min(manquant(f), Math.max(0, commande(f) - arrive(f)));
-const manqueNonCmd = f => manquant(f) - manqueCmd(f);
+// avis du PC : ces lignes sortent des listes à commander / en attente
+const solde = f => ["CLOS", "ANNULER", "EMPRUNTER"].includes(f.av);
+const manqueCmd = f => solde(f) ? 0 : Math.min(manquant(f), Math.max(0, commande(f) - arrive(f)));
+const manqueNonCmd = f => solde(f) ? 0 : manquant(f) - manqueCmd(f);
 const FILTRES = { trop: f => enTrop(f) > 0, cmd: f => manqueCmd(f) > 0, noncmd: f => manqueNonCmd(f) > 0, lit: f => litige(f) > 0 };
 function charger(rangs) {
   date = rangs.map(r => r.maj).sort().pop() || "";
@@ -107,6 +109,7 @@ function blocDM(f) {
 function carte(f) {
   const dem = nb(f.dem), exp = expedie(f);
   const badges = [];
+  if (solde(f)) badges.push(["#64748b", "📝 " + f.av]);
   if (litige(f) > 0) badges.push(["#be185d", "⚠️ Litige : " + Math.round(litige(f) * parCond(f)) + " pièce(s)"]);
   if (manqueNonCmd(f) > 0) badges.push(["#dc2626", "🛒 " + manqueNonCmd(f) + " pièce(s) non commandée(s)"]);
   if (manqueCmd(f) > 0) badges.push(["#ea580c", "🚚 " + manqueCmd(f) + " pièce(s) commandée(s) en attente"]);
