@@ -31,7 +31,7 @@ article{background:Canvas;border:0;border-left:7px solid var(--c);border-radius:
 <body>
 <div id="connexion" hidden><h3>Connexion</h3><input id="mail" type="email" placeholder="Mail"><input id="mdp" type="password" placeholder="Mot de passe"><label style="display:block;margin-bottom:8px"><input type="checkbox" onchange="mdp.type = this.checked ? 'text' : 'password'" style="width:auto;margin:0 6px 0 0">👁️ Afficher le mot de passe</label><button id="entrer">Se connecter</button></div>
 <div id="appli" hidden><header>🧰 Recherche matière</header>
-<div class="puces" id="puces"><button data-f="" style="--c:#4f46e5" aria-pressed="true">🔍 Tout</button><button data-f="man" style="--c:#dc2626">🔎 Manquants</button><button data-f="liv" style="--c:#ea580c">🚚 À livrer</button><button data-f="lit" style="--c:#be185d">⚠️ Litiges</button><button data-f="ret" style="--c:#0f766e">↩️ À rendre</button></div>
+<div class="puces" id="puces"><button data-f="" style="--c:#4f46e5" aria-pressed="true">🔍 Tout</button><button data-f="man" style="--c:#dc2626">🔎 Manquants</button><button data-f="trop" style="--c:#7c3aed">📦 En trop</button><button data-f="liv" style="--c:#ea580c">🚚 À livrer</button><button data-f="lit" style="--c:#be185d">⚠️ Litiges</button><button data-f="ret" style="--c:#0f766e">↩️ À rendre</button></div>
 <select id="chantiers"></select><input id="q" type="search" placeholder="Symbole, désignation, BL, palette, DM…"><small id="etat"></small> <button id="maj">↻</button><div id="res"></div></div>
 <dialog id="dlg" style="border-radius:12px;width:min(90vw,340px)"><b id="dTitre"></b>
 <p><input id="dLieu" list="lieux" placeholder="Lieu de stockage"><datalist id="lieux"></datalist></p>
@@ -73,7 +73,8 @@ const parCond = f => nb(String(f.c).replace(",", ".")) || 1;
 const arrive = f => Math.round(f.bl.reduce((t, b) => t + nb(b.date ? b.rec : b.exp), 0) * parCond(f));
 const emprunte = f => emprunts.filter(e => e.symbole === f.s && e.chantier === f.ch).reduce((t, e) => t + du(e), 0);
 const manquant = f => norm(f.t).trim() === "EE" ? 0 : Math.max(0, nb(f.def ?? f.prev) - arrive(f) - emprunte(f));
-const FILTRES = { man: f => manquant(f) > 0, liv: f => nb(f.dem) > expedie(f), lit: f => litige(f) > 0 };
+const enTrop = f => norm(f.t).trim() === "EE" || (f.def ?? f.prev) == null ? 0 : Math.max(0, arrive(f) + emprunte(f) - nb(f.def ?? f.prev));
+const FILTRES = { trop: f => enTrop(f) > 0, man: f => manquant(f) > 0, liv: f => nb(f.dem) > expedie(f), lit: f => litige(f) > 0 };
 function charger(rangs) {
   date = rangs.map(r => r.maj).sort().pop() || "";
   fiches = rangs.flatMap(r => r.donnees.map(f => ({ ...f, ch: r.chantier,
@@ -99,7 +100,7 @@ function carte(f) {
   const [couleur, badge] = litige(f) > 0 ? ["#be185d", "⚠️ Litige : " + litige(f)]
     : manquant(f) > 0 ? ["#dc2626", "🔎 " + manquant(f) + " pièce(s) manquante(s)"]
     : dem > exp ? ["#ea580c", "🚚 " + arrondi(dem - exp) + " à livrer"]
-    : nb(f.reste) < 0 ? ["#7c3aed", "📦 " + -f.reste + " en trop"]
+    : enTrop(f) > 0 ? ["#7c3aed", "📦 " + enTrop(f) + " pièce(s) en trop"]
     : dem ? ["#16a34a", "✅ Tout est là"] : ["#64748b", f.etat || "ℹ️ Info"];
   return `<article style="--c:${couleur}"><div>
     <b>${html(f.s)}</b> ${html(f.d)}<br>
